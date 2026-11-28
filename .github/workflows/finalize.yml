@@ -43,7 +43,7 @@ jobs:
         run: |
           ffmpeg -y -i aug_master.mp4 -c:v libx264 -crf 27 -preset medium -c:a aac -b:a 128k -movflags +faststart aug_web.mp4
           ffmpeg -y -i aug_master.mp4 -vf scale=540:960 -c:v libx264 -crf 28 -preset fast -c:a aac -b:a 96k -movflags +faststart aug_review.mp4
-          ls -la glock_*.mp4
+          ls -la aug_*.mp4
       - name: Publish release
         run: |
           TAG="aug-$(date +%Y%m%d-%H%M%S)"
