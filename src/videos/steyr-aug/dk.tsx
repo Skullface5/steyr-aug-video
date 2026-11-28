@@ -35,6 +35,8 @@ const keysFor = (p: Prn): K[] => {
 const DateView: React.FC<{ d: DateCard }> = ({ d }) => {
   const { s } = useSec();
   if (s < d.t) return null;
+  const Y = parseInt(d.year, 10);
+  const FY = Y >= 1900 ? Math.max(1900, Y - 40) : 0;
   const grow = Math.min(1, Math.max(0, (s - d.t) / 0.6));
   return (
     <div style={{ position: "absolute", left: d.x, top: d.y, transform: "translate(-50%,-50%)", textAlign: "center" }}>
@@ -43,7 +45,7 @@ const DateView: React.FC<{ d: DateCard }> = ({ d }) => {
       <div style={{ display: "flex", alignItems: "center", gap: 26, margin: "14px 0 18px" }}>
         <div style={{ height: 3, width: 90 * grow, background: T.color.ink }} />
         <div style={{ fontFamily: T.font.serif, fontWeight: 700, fontSize: d.size, color: T.color.title, lineHeight: 1 }}>
-          <Roll from={1940} to={parseInt(d.year)} t={d.t} t2={d.t + 0.8} />
+          <Roll from={FY} to={Y} t={d.t} t2={d.t + 0.8} />
         </div>
         <div style={{ height: 3, width: 90 * grow, background: T.color.ink }} />
       </div>
