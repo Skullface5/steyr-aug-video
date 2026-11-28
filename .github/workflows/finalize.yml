@@ -1,0 +1,53 @@
+name: finalize
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Render workflow run id"
+        required: true
+        type: string
+
+jobs:
+  finalize:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Download all chunks
+        run: |
+          mkdir -p chunks
+          for i in $(seq 0 18); do
+            gh run download ${{ inputs.run_id }} -n chunk-$i -D chunks --repo ${GITHUB_REPOSITORY}
+          done
+          ls -la chunks/ | head -25
+          # ensure correct order
+          for i in $(seq 0 18); do
+            echo "file 'chunks/chunk-$i.mp4'"
+          done > concat.txt
+          wc -l concat.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Concat video chunks (video-only)
+        run: |
+          ffmpeg -y -f concat -safe 0 -i concat.txt -c copy video_concat.mp4
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 video_concat.mp4
+      - name: Mux mix.mp3 + faststart
+        run: |
+          ffmpeg -y -i video_concat.mp4 -i public/steyr-aug/mix.mp3 \
+            -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart \
+            aug_master.mp4
+          ffprobe -v error -show_entries format=duration:stream=codec_name,codec_type,width,height -of json aug_master.mp4
+      - name: Derivatives (web + review)
+        run: |
+          ffmpeg -y -i aug_master.mp4 -c:v libx264 -crf 27 -preset medium -c:a aac -b:a 128k -movflags +faststart aug_web.mp4
+          ffmpeg -y -i aug_master.mp4 -vf scale=540:960 -c:v libx264 -crf 28 -preset fast -c:a aac -b:a 96k -movflags +faststart aug_review.mp4
+          ls -la glock_*.mp4
+      - name: Publish release
+        run: |
+          TAG="aug-$(date +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" aug_master.mp4 aug_web.mp4 aug_review.mp4 \
+            --repo ${GITHUB_REPOSITORY} --title "Steyr AUG (TikTok 1080x1920)" --notes "The Rifle They Laughed At archive documentary. Master + web + review (540x960)."
+        env:
+          GH_TOKEN: ${{ github.token }}

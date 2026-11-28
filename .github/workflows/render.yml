@@ -1,0 +1,43 @@
+name: render
+on:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        chunk: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Compute frame range
+        id: fr
+        run: |
+          python3 - <<'EOF'
+          import json, math, os
+          D = json.load(open('src/videos/steyr-aug/chapters.json'))['duration']
+          N = math.ceil(D*30)
+          i = int('${{ matrix.chunk }}')
+          n = 19
+          S = i*N//n
+          E = ((i+1)*N//n) - 1 if i < n-1 else N-1
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f"S={S}\n")
+              f.write(f"E={E}\n")
+              f.write(f"N={N}\n")
+          EOF
+      - name: Render chunk
+        run: |
+          S=${{ steps.fr.outputs.S }}; E=${{ steps.fr.outputs.E }}
+          npx remotion render SteyrAug chunk-${{ matrix.chunk }}.mp4 --frames=$S-$E --muted
+          ls -la chunk-${{ matrix.chunk }}.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk }}
+          path: chunk-${{ matrix.chunk }}.mp4
